@@ -268,21 +268,37 @@ def run_check(sentence, client):
                 row["status"] = "no_results"
             for source in row["sources"]:
                 all_sources.setdefault(source["url"], source)
+        search_sources = list(all_sources.values())
+        local_claims = local_lookup(parts)["claims"]
+        for row, local_claim in zip(rows, local_claims):
+            if local_claim["sources"]:
+                if not row["sources"]:
+                    row["status"] = "local_evidence"
+                row["note"] = "本站收录资料核对：" + local_claim["note"]
+                row["sources"] = local_claim["sources"] + row["sources"]
+                for source in local_claim["sources"]:
+                    all_sources.setdefault(source["url"], source)
         summary = "已按表述检索。以下是候选出处及搜索摘要，需打开原文核对后才能判断。"
         status = "leads"
         if not all_sources:
             status, summary = "no_results", "检索已完成，没有找到可展示的出处，暂不能判断。"
+        elif not search_sources:
+            summary = "知乎联网检索未返回匹配来源。下方展示本站已收录的官方资料。"
+        elif any(claim["sources"] for claim in local_claims):
+            summary = "已分项列出本站收录的官方资料和本次联网找到的线索。每条出处均标明来源。"
         warnings = []
         if errors:
             status, summary = "partial", "部分检索未完成，现有材料不足以判断整句话。"
+            if not search_sources and all_sources:
+                summary += "本次只匹配到本站收录的官方资料。"
             warnings = list(dict.fromkeys("第%d条的%s检索未完成。%s" %
                         (i+1, "全网" if c=="web" else "知乎", ex.message)
                         for i,c,ex in sorted(errors, key=lambda v:(v[0], v[1]))))
         result = {"status":status, "summary":summary, "sources":list(all_sources.values()),
                   "claims":rows, "warnings":warnings}
-        if ZHIDA_ENABLED and all_sources:
+        if ZHIDA_ENABLED and search_sources:
             try:
-                assessment = interpret(sentence, list(all_sources.values()))
+                assessment = interpret(sentence, search_sources)
                 if assessment:
                     result["assessment"] = assessment
                 else:
