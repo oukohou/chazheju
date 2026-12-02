@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>查这句 · 句子与出处对照</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #142b25;
+      --muted: #556660;
+      --line: #d1d8cf;
+      --tint: #e7f0e8;
+      --green: #235d43;
+      --serif: "STIX Two Text", "Songti SC", "Noto Serif CJK SC", SimSun, serif;
+      --sans: "Inter", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; color: var(--ink); background: #f7f8f3; font: 16px/1.65 var(--sans); }
+    header, main { width: min(850px, calc(100% - 40px)); margin: auto; }
+    header { padding: 20px 0 13px; border-bottom: 1px solid var(--ink); display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+    .brand { font: bold 23px var(--serif); letter-spacing: .04em; }
+    .edition { color: var(--muted); font-size: .84rem; }
+    main { padding: clamp(26px, 5vw, 54px) 0 40px; }
+    h1, h2, p { margin: 0; }
+    h1 { font: 700 clamp(29px, 6.5vw, 50px)/1.3 var(--serif); letter-spacing: -.035em; }
+    .intro { max-width: 38em; color: var(--muted); margin-top: 10px; }
+    .input-panel { margin: 24px 0 0; padding: clamp(17px, 3.5vw, 30px); border: 1px solid var(--line); background: #fff; }
+    fieldset { padding: 0; border: none; margin: 0; }
+    legend { padding: 0; }
+    .modes { display: flex; align-items: center; gap: 0; border-bottom: 1px solid var(--line); margin-bottom: 15px; }
+    .mode { position: relative; cursor: pointer; font-weight: 650; font-size: .95rem; padding: 5px 0 9px; margin-right: 24px; }
+    .mode:has(input:checked) { box-shadow: inset 0 -3px var(--green); color: var(--green); }
+    .mode input, .sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .mode:focus-within, :focus-visible { outline: 3px solid #598eab; outline-offset: 3px; }
+    .hint { color: var(--muted); font-size: .9rem; }
+    .choices { margin-top: 12px; display: grid; gap: 8px; }
+    .choice { display: flex; gap: 11px; align-items: baseline; padding: 12px 15px; border: 1px solid var(--line); cursor: pointer; line-height: 1.5; }
+    .choice:has(input:checked) { border-color: var(--green); background: var(--tint); }
+    .choice input { accent-color: var(--green); margin: 0; flex: 0 0 auto; }
+    .choice span { font-family: var(--serif); font-size: clamp(17px, 2.4vw, 20px); font-weight: 600; }
+    textarea { display: block; width: 100%; min-height: 100px; margin-top: 8px; padding: 13px 15px; resize: vertical; color: var(--ink); border: 1px solid #aab6ad; font: inherit; border-radius: 0; }
+    button { border: none; border-radius: 2px; background: var(--green); color: white; padding: 10px 22px; font: 650 16px var(--sans); cursor: pointer; }
+    button:hover { background: #174a35; }
+    button:disabled { color: #56635a; background: #dce2db; cursor: default; }
+    #check { margin-top: 18px; }
+    #check span { margin-left: 16px; }
+    #result { margin-top: 22px; padding: clamp(18px, 3.5vw, 30px); background: #f1f5ed; border-top: 3px solid var(--green); scroll-margin: 14px; }
+    #result[data-state="different"] { border-color: #9c562b; background: #fcf3e6; }
+    #result[data-state="unknown"] { border-color: #737d78; background: #eef0ed; }
+    h2 { font: bold clamp(23px, 4vw, 31px)/1.4 var(--serif); }
+    #detail { margin-top: 8px; max-width: 42em; }
+    #remote { overflow-wrap: anywhere; }
+    .claim { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+    .claim h3 { font-size: 1.03rem; margin: 0 0 4px; }
+    .source-list { list-style: none; padding: 0; margin: 8px 0 0; }
+    .source-list li + li { margin-top: 10px; }
+    .source-list p { font-size: .93rem; color: var(--muted); }
+    .source-list small { display: block; font-size: .79rem; }
+    .assessment { padding: 15px; margin: 16px 0; border-left: 3px solid var(--green); background: #fff; }
+    .assessment h3 { margin: 0; font-size: 1.03rem; }
+    .assessment-body { margin-top: 8px; white-space: pre-wrap; }
+    .warnings { margin: 14px 0 0; color: #80431e; padding-left: 1.2em; }
+    .metrics { display: grid; grid-template-columns: repeat(3, 1fr); margin: 20px 0; border-block: 1px solid var(--line); padding: 13px 0; }
+    .metrics div { padding: 0 12px; border-left: 1px solid var(--line); }
+    .metrics div:first-child { padding-left: 0; border-left: 0; }
+    dt { font-size: .86rem; color: var(--muted); }
+    dd { margin: 2px 0 0; color: var(--ink); font: 650 clamp(21px, 4vw, 29px) var(--serif); }
+    dd small { font: normal .74rem var(--sans); margin-left: 3px; }
+    a { color: var(--green); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+    .source { font-size: .93rem; }
+    .source .hint { margin-top: 4px; }
+    @media (max-width: 500px) {
+      header, main { width: calc(100% - 28px); }
+      .input-panel, #result { padding: 16px; }
+      .choice { padding: 11px; }
+      .metrics div { padding: 0 7px; }
+      .metrics dt { font-size: .78rem; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <span class="brand">查这句</span>
+    <span class="edition">知乎黑客松 S3</span>
+  </header>
+  <main>
+    <h1>这句话，出处怎么说？</h1>
+    <p class="intro">挑一句带数据的话，查找它的出处，看看数字和统计范围能否对上。</p>
+    <form class="input-panel" id="checker">
+      <fieldset class="modes">
+        <legend class="sr">选择输入方式</legend>
+        <label class="mode"><input type="radio" name="mode" value="examples" checked>选一句试试</label>
+        <label class="mode"><input type="radio" name="mode" value="custom">粘贴自己的句子</label>
+      </fieldset>
+      <fieldset id="examples">
+        <legend class="hint">这两句自拟示例使用同一份调查，由人工核对，可离线体验。</legend>
+        <div class="choices">
+          <label class="choice"><input type="radio" name="example" value="paper" checked><span>2023 年我国成年人平均读了 4.75 本纸质书。</span></label>
+          <label class="choice"><input type="radio" name="example" value="combined"><span>把纸书和电子书都算上，2023 年我国成年人平均只读了 4.75 本书。</span></label>
+        </div>
+      </fieldset>
+      <div id="custom" hidden>
+        <label class="hint" for="sentence">最多 500 字。点击后，后台会拆句查找出处。启用联网查询时，相关内容会发给知乎；未启用时，查询本站收录的官方资料。</label>
+        <textarea id="sentence" placeholder="在此粘贴原句"></textarea>
+        <p class="hint" id="offline" hidden>本地文件可体验上方示例。要检索自己的句子，请打开<a href="https://43.138.157.241/chazheju/" target="_blank" rel="noopener noreferrer">在线版《查这句》</a>。</p>
+      </div>
+      <button type="submit" id="check"><b id="action">查这句</b><span aria-hidden="true">→</span></button>
+    </form>
+    <section id="result" aria-labelledby="verdict" tabindex="-1" hidden>
+      <h2 id="verdict" aria-live="polite"></h2>
+      <p id="detail"></p>
+      <div id="remote"></div>
+      <div id="evidence">
+        <dl class="metrics">
+          <div><dt>纸质图书</dt><dd>4.75<small>本</small></dd></div>
+          <div><dt>电子书</dt><dd>3.40<small>本</small></dd></div>
+          <div><dt>两项合计</dt><dd>8.15<small>本</small></dd></div>
+        </dl>
+        <div class="source">
+          <a href="https://www.nationalreading.gov.cn/wzzt/2024qmyddh/cgfb/202404/t20240424_844854.html" target="_blank" rel="noopener noreferrer">打开《第二十一次全国国民阅读调查成果》原文 ↗</a>
+          <p class="hint">中国新闻出版研究院于 2024 年 4 月 23 日发布。见“二、本次阅读调查的主要结论”第（三）节，统计对象为 2023 年我国成年国民。</p>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script>
+    const form = document.querySelector('#checker');
+    const examples = document.querySelector('#examples');
+    const custom = document.querySelector('#custom');
+    const sentence = document.querySelector('#sentence');
+    const check = document.querySelector('#check');
+    const result = document.querySelector('#result');
+    const verdict = document.querySelector('#verdict');
+    const detail = document.querySelector('#detail');
+    const evidence = document.querySelector('#evidence');
+    const remote = document.querySelector('#remote');
+    const action = document.querySelector('#action');
+    const online = location.protocol === 'https:' || location.protocol === 'http:';
+    document.querySelector('#offline').hidden = online;
+    let pending = null;
+
+    const findings = {
+      paper: {
+        state: 'supported',
+        title: '原始数据支持这句话',
+        text: '调查给出的 4.75 本指成年国民的人均纸质图书阅读量。原句保留了统计年份、对象和“纸质书”的范围。'
+      },
+      combined: {
+        state: 'different',
+        title: '数字有出处，统计范围变了',
+        text: '“把纸书和电子书都算上”改变了 4.75 本的含义。调查把 4.75 本列在纸质图书一项，另列电子书 3.40 本，两项合计为 8.15 本。'
+      }
+    };
+
+    function showResult(state, title, explanation) {
+      result.dataset.state = state;
+      verdict.textContent = title;
+      detail.textContent = explanation;
+      evidence.hidden = true;
+      remote.replaceChildren();
+      result.hidden = false;
+    }
+    function updateButton() {
+      check.disabled = Boolean(pending) || (!custom.hidden && (!online || !sentence.value.trim()));
+      action.textContent = pending ? '检索中…' : '查这句';
+    }
+    function refreshInput() {
+      if (pending) pending.abort();
+      pending = null;
+      const useCustom = form.elements.mode.value === 'custom';
+      custom.hidden = !useCustom;
+      examples.hidden = useCustom;
+      sentence.setCustomValidity(useCustom && Array.from(sentence.value.trim()).length > 500 ? '请输入 500 字以内的句子。' : '');
+      result.hidden = true;
+      updateButton();
+    }
+    function appendText(parent, tag, text, className) {
+      const element = document.createElement(tag);
+      element.textContent = text;
+      if (className) element.className = className;
+      parent.append(element);
+      return element;
+    }
+    function sourceUrl(value) {
+      if (typeof value !== 'string') return null;
+      try {
+        const url = new URL(value);
+        return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password ? url : null;
+      } catch {
+        return null;
+      }
+    }
+    function appendSources(parent, sources) {
+      const list = document.createElement('ul');
+      list.className = 'source-list';
+      const seen = new Set();
+      for (const source of Array.isArray(sources) ? sources : []) {
+        const url = sourceUrl(source?.url);
+        if (!url || seen.has(url.href)) continue;
+        seen.add(url.href);
+        const item = document.createElement('li');
+        const link = appendText(item, 'a', source.title || url.hostname);
+        link.href = url.href;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        const channelNames = {local: '本地官方资料', zhihu: '知乎搜索', web: '全网搜索'};
+        appendText(item, 'small', (channelNames[source.channel] || '来源') + ' · ' + url.hostname, 'hint');
+        if (source.snippet) appendText(item, 'p', source.snippet);
+        list.append(item);
+      }
+      if (list.childElementCount) parent.append(list);
+      return list.childElementCount;
+    }
+    function showClaims(claims) {
+      for (const claim of claims) {
+        const section = document.createElement('section');
+        section.className = 'claim';
+        appendText(section, 'h3', claim.text);
+        if (claim.note) appendText(section, 'p', claim.note, 'hint');
+        if (claim.query) appendText(section, 'p', '检索词　' + claim.query, 'hint');
+        appendSources(section, claim.sources);
+        remote.append(section);
+      }
+    }
+    function showSearch(data) {
+      const titles = { local_evidence: '本地资料核对', leads: '找到可复核的来源', no_results: '本次搜索未找到匹配来源', partial: '已取得部分检索结果' };
+      if (!Object.hasOwn(titles, data?.status) || typeof data.summary !== 'string') {
+        throw new Error('unexpected_response');
+      }
+      showResult('unknown', titles[data.status], data.summary);
+      if (data.assessment?.text && Array.isArray(data.assessment.sources)) {
+        const block = document.createElement('section');
+        block.className = 'assessment';
+        appendText(block, 'h3', '知乎直答解读');
+        appendText(block, 'p', '基于搜索摘要的 AI 解读，尚未核对原文。', 'hint');
+        appendText(block, 'p', data.assessment.text, 'assessment-body');
+        if (appendSources(block, data.assessment.sources) > 0) remote.append(block);
+      }
+      if (data.status !== 'no_results' && data.status !== 'local_evidence') {
+        appendText(remote, 'p', '以下为检索线索。打开原文，核对数字、时间和统计对象后再判断。', 'hint');
+      }
+      const claims = Array.isArray(data.claims) ? data.claims : [];
+      showClaims(claims);
+      if (!claims.length) appendSources(remote, data.sources);
+      if (Array.isArray(data.warnings) && data.warnings.length) {
+        const warnings = document.createElement('ul');
+        warnings.className = 'warnings';
+        for (const text of data.warnings) appendText(warnings, 'li', text);
+        remote.append(warnings);
+      }
+    }
+    async function search(value) {
+      const request = new AbortController();
+      pending = request;
+      updateButton();
+      showResult('unknown', '正在查找出处…', '正在向后台提交原句并等待检索结果。');
+      const timer = setTimeout(() => request.abort(), 45000);
+      try {
+        const response = await fetch('api/check', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ sentence: value }),
+          credentials: 'omit',
+          signal: request.signal
+        });
+        const data = await response.json().catch(() => null);
+        if (pending !== request) return;
+        if (response.ok) {
+          showSearch(data);
+        } else {
+          const errors = { unconfigured: '后台尚未接通知乎服务', unauthorized: '后台的知乎授权不可用', limited: '检索请求已达限额', busy: '后台正忙', upstream_error: '检索服务暂时不可用', invalid: '请检查输入' };
+          const httpErrors = { 400: '请检查输入', 413: '输入过长', 429: '检索请求过于频繁', 502: '检索服务暂时不可用', 503: '检索服务暂时不可用', 504: '检索超时' };
+          const title = errors[data?.status] || httpErrors[response.status] || '这次检索未完成';
+          showResult('unknown', title, typeof data?.summary === 'string' ? data.summary : '后台未能取得检索结果，请稍后重试。');
+          if (data?.status === 'unconfigured' && Array.isArray(data.claims) && data.claims.length) {
+            appendText(remote, 'p', '后台已拆出的待核查表述', 'hint');
+            showClaims(data.claims);
+          }
+        }
+      } catch (error) {
+        if (pending !== request) return;
+        const timedOut = request.signal.aborted;
+        showResult('unknown', timedOut ? '检索超时' : '这次检索未完成', timedOut ? '后台未在限定时间内返回结果。可以稍后重试。' : '未收到可用的后台响应。请检查网络后再试。');
+      } finally {
+        clearTimeout(timer);
+        if (pending === request) {
+          pending = null;
+          updateButton();
+          result.focus();
+        }
+      }
+    }
+    form.addEventListener('change', event => {
+      if (event.target.type === 'radio') refreshInput();
+    });
+    sentence.addEventListener('input', refreshInput);
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      if (check.disabled) return;
+      if (custom.hidden) {
+        const finding = findings[form.elements.example.value];
+        showResult(finding.state, finding.title, finding.text);
+        evidence.hidden = false;
+        result.focus();
+      } else {
+        search(sentence.value.trim());
+      }
+    });
+    refreshInput();
+  </script>
+</body>
+</html>
