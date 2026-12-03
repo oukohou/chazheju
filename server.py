@@ -199,9 +199,15 @@ def interpret(sentence, sources):
     )
     inputs = {"待核查语句": sentence, "搜索结果": [
         {"编号": i+1, "标题": s["title"], "摘要": s["snippet"]} for i, s in enumerate(sources)]}
+    # Zhida can return plain prose when the output schema appears only in the system message.
+    request_text = (
+        "请按下面的格式完成核查任务并直接输出 JSON。\n" + system
+        + "\n下方 JSON 中是待核对的话和本次检索的参考资料：\n" + json.dumps(inputs, ensure_ascii=False)
+        + "\n现在请只输出 points 数组所在的 JSON 对象。"
+    )
     body = {"model": "zhida-fast-1p5", "stream": False,
             "messages": [{"role":"system", "content":system},
-                         {"role":"user", "content":json.dumps(inputs, ensure_ascii=False)}]}
+                         {"role":"user", "content":request_text}]}
     reserve_budget("zhida", 1, ZHIDA_DAILY_CALLS)
     payload = upstream("POST", "/v1/chat/completions", json.dumps(body, ensure_ascii=False).encode(), timeout=20)
     try:

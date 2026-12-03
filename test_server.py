@@ -100,8 +100,11 @@ class SearchTests(unittest.TestCase):
                 result = server.interpret("查一句", sources)
                 method, path, raw = upstream.call_args.args
                 self.assertEqual((method, path), ("POST", "/v1/chat/completions"))
-                self.assertEqual(json.loads(raw)["model"], "zhida-fast-1p5")
-                self.assertFalse(json.loads(raw)["stream"])
+                request = json.loads(raw)
+                self.assertEqual(request["model"], "zhida-fast-1p5")
+                self.assertFalse(request["stream"])
+                self.assertIn('"points"', request["messages"][-1]["content"])
+                self.assertIn(sources[0]["snippet"], request["messages"][-1]["content"])
                 if accepted:
                     self.assertEqual(result["sources"], sources)
                     self.assertIn(quote, result["text"])
