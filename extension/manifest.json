@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "查这句 · 知乎原位核查",
+  "version": "1.0.0",
+  "description": "在知乎问题、回答和专栏正文中选中文字，点击「查这句」查看核查结论与出处。",
+  "host_permissions": ["https://43.138.157.241/*"],
+  "background": { "service_worker": "worker.js" },
+  "content_scripts": [{
+    "matches": ["https://www.zhihu.com/*", "https://zhuanlan.zhihu.com/*"],
+    "js": ["scope.js", "result.js", "selection.js"],
+    "run_at": "document_idle"
+  }]
+}

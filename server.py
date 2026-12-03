@@ -16,7 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 
-from evidence import local_lookup
+from evidence import local_lookup, make_verdict
 
 
 MAX_SENTENCE = 500
@@ -217,6 +217,7 @@ def interpret(sentence, sources):
         if not isinstance(points, list) or len(points)>3:
             return None
         lines = []
+        excerpts = []
         cited = []
         for p in points:
             n, quote, note = p["source"], p["quote"], p["note"]
@@ -229,9 +230,10 @@ def interpret(sentence, sources):
                 return None
             if s not in cited:
                 cited.append(s)
+            excerpts.append({"url": s["url"], "quote": quote, "note": note.strip()})
             lines.append("〔%d〕%s 摘要摘录：“%s”" % (cited.index(s)+1, note.strip(), quote))
         if lines:
-            return {"provider":"知乎直答", "text":"\n".join(lines), "sources":cited}
+            return {"provider":"知乎直答", "text":"\n".join(lines), "sources":cited, "excerpts":excerpts}
     except (ValueError, TypeError, AttributeError, KeyError, IndexError):
         return None
     return None
@@ -280,6 +282,8 @@ def run_check(sentence, client):
             if local_claim["sources"]:
                 if not row["sources"]:
                     row["status"] = "local_evidence"
+                row["conclusion"] = local_claim["conclusion"]
+                row["kind"] = local_claim["kind"]
                 row["note"] = "本站收录资料核对：" + local_claim["note"]
                 row["sources"] = local_claim["sources"] + row["sources"]
                 for source in local_claim["sources"]:
@@ -294,7 +298,7 @@ def run_check(sentence, client):
             summary = "已分项列出本站收录的官方资料和本次联网找到的线索。每条出处均标明来源。"
         warnings = []
         if errors:
-            status, summary = "partial", "部分检索未完成，现有材料不足以判断整句话。"
+            status, summary = "partial", "部分联网检索未完成。"
             if not search_sources and all_sources:
                 summary += "本次只匹配到本站收录的官方资料。"
             warnings = list(dict.fromkeys("第%d条的%s检索未完成。%s" %
@@ -311,6 +315,7 @@ def run_check(sentence, client):
                     warnings.append("本次直答没有给出可定位到检索摘要的解读，以下保留原始线索。")
             except CheckError:
                 warnings.append("本次直答受额度或服务状态限制，已保留检索线索。")
+        result["verdict"] = make_verdict(rows, result.get("assessment"))
         return result
     finally:
         SLOTS.release()

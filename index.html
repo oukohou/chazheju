@@ -22,6 +22,8 @@
     header { padding: 20px 0 13px; border-bottom: 1px solid var(--ink); display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
     .brand { font: bold 23px var(--serif); letter-spacing: .04em; }
     .edition { color: var(--muted); font-size: .84rem; }
+    .header-links { display: flex; align-items: baseline; gap: 16px; }
+    .header-links a { font-size: .9rem; }
     main { padding: clamp(26px, 5vw, 54px) 0 40px; }
     h1, h2, p { margin: 0; }
     h1 { font: 700 clamp(29px, 6.5vw, 50px)/1.3 var(--serif); letter-spacing: -.035em; }
@@ -29,12 +31,20 @@
     .input-panel { margin: 24px 0 0; padding: clamp(17px, 3.5vw, 30px); border: 1px solid var(--line); background: #fff; }
     fieldset { padding: 0; border: none; margin: 0; }
     legend { padding: 0; }
-    .modes { display: flex; align-items: center; gap: 0; border-bottom: 1px solid var(--line); margin-bottom: 15px; }
-    .mode { position: relative; cursor: pointer; font-weight: 650; font-size: .95rem; padding: 5px 0 9px; margin-right: 24px; }
+    .modes { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; border-bottom: 1px solid var(--line); margin-bottom: 15px; }
+    .mode { position: relative; cursor: pointer; font-weight: 650; font-size: .95rem; padding: 5px 0 9px; }
     .mode:has(input:checked) { box-shadow: inset 0 -3px var(--green); color: var(--green); }
     .mode input, .sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .mode:focus-within, :focus-visible { outline: 3px solid #598eab; outline-offset: 3px; }
     .hint { color: var(--muted); font-size: .9rem; }
+    .sample { margin: 14px 0; padding: 14px 18px; border-left: 3px solid #adc2b2; background: #f5f7f2; }
+    .sample h2 { color: var(--muted); font: 600 .8rem var(--sans); margin: 0 0 9px; }
+    #passage { font: 500 clamp(18px, 2.8vw, 23px)/1.8 var(--serif); }
+    #passage p + p { margin-top: .55em; }
+    #passage ::selection { color: var(--ink); background: #c6e0be; }
+    #selection-action { position: fixed; z-index: 5; padding: 9px 15px; box-shadow: 0 2px 9px #142b2533; }
+    #whole { font: inherit; max-width: 100%; color: var(--ink); padding: 5px 7px; background: #fff; border: 1px solid var(--line); }
+    #picked { margin-top: 10px; }
     .choices { margin-top: 12px; display: grid; gap: 8px; }
     .choice { display: flex; gap: 11px; align-items: baseline; padding: 12px 15px; border: 1px solid var(--line); cursor: pointer; line-height: 1.5; }
     .choice:has(input:checked) { border-color: var(--green); background: var(--tint); }
@@ -51,9 +61,12 @@
     #result[data-state="unknown"] { border-color: #737d78; background: #eef0ed; }
     h2 { font: bold clamp(23px, 4vw, 31px)/1.4 var(--serif); }
     #detail { margin-top: 8px; max-width: 42em; }
+    #notices { margin-top: 8px; }
+    #scope { margin-top: 10px; }
     #remote { overflow-wrap: anywhere; }
     .claim { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
-    .claim h3 { font-size: 1.03rem; margin: 0 0 4px; }
+    summary { cursor: pointer; color: var(--green); font-weight: 650; }
+    details[open] > summary { margin-bottom: 8px; }
     .source-list { list-style: none; padding: 0; margin: 8px 0 0; }
     .source-list li + li { margin-top: 10px; }
     .source-list p { font-size: .93rem; color: var(--muted); }
@@ -71,6 +84,10 @@
     a { color: var(--green); text-decoration-thickness: 1px; text-underline-offset: 3px; }
     .source { font-size: .93rem; }
     .source .hint { margin-top: 4px; }
+    #install { margin-top: 26px; padding-top: 20px; border-top: 1px solid var(--line); }
+    #install h2 { font-size: 1.35rem; }
+    #install p, #install details { margin-top: 8px; }
+    #install ol { margin: 8px 0; padding-left: 1.5em; }
     @media (max-width: 500px) {
       header, main { width: calc(100% - 28px); }
       .input-panel, #result { padding: 16px; }
@@ -83,18 +100,38 @@
 <body>
   <header>
     <span class="brand">查这句</span>
-    <span class="edition">知乎黑客松 S3</span>
+    <div class="header-links"><a href="#install">在知乎上用</a><span class="edition">知乎黑客松 S3</span></div>
   </header>
   <main>
     <h1>这句话，出处怎么说？</h1>
-    <p class="intro">挑一句带数据的话，查找它的出处，看看数字和统计范围能否对上。</p>
+    <p class="intro">从回答里划出一句话，看它的数字、时间和统计范围能否与出处对上。</p>
     <form class="input-panel" id="checker">
       <fieldset class="modes">
         <legend class="sr">选择输入方式</legend>
-        <label class="mode"><input type="radio" name="mode" value="examples" checked>选一句试试</label>
+        <label class="mode"><input type="radio" name="mode" value="demo" checked>划词体验</label>
+        <label class="mode"><input type="radio" name="mode" value="examples">离线示例</label>
         <label class="mode"><input type="radio" name="mode" value="custom">粘贴自己的句子</label>
       </fieldset>
-      <fieldset id="examples">
+      <div id="demo">
+        <p class="hint">在下面拖选文字或长按选中，点「查这句」。点击后才会提交选中文字，联网检索时会将相关内容发给知乎。</p>
+        <article class="sample" aria-labelledby="sample-title">
+          <h2 id="sample-title">存款和消费有什么变化？ · 本站自拟回答节选</h2>
+          <div id="passage">
+            <p>2026 年 9 月末，我国住户存款余额超过 170 万亿元。</p>
+            <p>2025 年与 2026 年前三季度，全国社会消费品零售总额同比增速上升。</p>
+          </div>
+        </article>
+        <button id="selection-action" type="button" hidden>查这句 →</button>
+        <label class="hint" for="whole">也可直接选整句</label>
+        <select id="whole">
+          <option value="">请选择</option>
+          <option value="0">第一句 · 住户存款</option>
+          <option value="1">第二句 · 消费品零售</option>
+        </select>
+        <p class="hint" id="picked" role="status" hidden></p>
+        <p class="hint" id="demo-offline" hidden>划词检索需要连接后台。可切换到「离线示例」，或打开<a href="https://43.138.157.241/chazheju/" target="_blank" rel="noopener noreferrer">在线版</a>。</p>
+      </div>
+      <fieldset id="examples" hidden>
         <legend class="hint">这两句自拟示例使用同一份调查，由人工核对，可离线体验。</legend>
         <div class="choices">
           <label class="choice"><input type="radio" name="example" value="paper" checked><span>2023 年我国成年人平均读了 4.75 本纸质书。</span></label>
@@ -108,11 +145,14 @@
       </div>
       <button type="submit" id="check"><b id="action">查这句</b><span aria-hidden="true">→</span></button>
     </form>
-    <section id="result" aria-labelledby="verdict" tabindex="-1" hidden>
-      <h2 id="verdict" aria-live="polite"></h2>
+    <section id="result" aria-labelledby="verdict" hidden>
+      <h2 id="verdict" tabindex="-1" aria-live="polite"></h2>
       <p id="detail"></p>
+      <div id="notices" hidden></div>
+      <p id="scope" class="hint" hidden></p>
       <div id="remote"></div>
-      <div id="evidence">
+      <details id="evidence" class="claim" hidden>
+        <summary>查看调查数据和原文出处</summary>
         <dl class="metrics">
           <div><dt>纸质图书</dt><dd>4.75<small>本</small></dd></div>
           <div><dt>电子书</dt><dd>3.40<small>本</small></dd></div>
@@ -122,23 +162,47 @@
           <a href="https://www.nationalreading.gov.cn/wzzt/2024qmyddh/cgfb/202404/t20240424_844854.html" target="_blank" rel="noopener noreferrer">打开《第二十一次全国国民阅读调查成果》原文 ↗</a>
           <p class="hint">中国新闻出版研究院于 2024 年 4 月 23 日发布。见“二、本次阅读调查的主要结论”第（三）节，统计对象为 2023 年我国成年国民。</p>
         </div>
-      </div>
+      </details>
+    </section>
+    <section id="install" aria-labelledby="install-title">
+      <h2 id="install-title">在知乎网页上划词</h2>
+      <p>桌面 Chrome 或 Edge 用户可以在知乎回答、文章中选中文字，直接查看核对结果。</p>
+      <p><a id="download" href="https://43.138.157.241/chazheju/extension.zip" download>下载「查这句」浏览器扩展（ZIP）</a></p>
+      <details>
+        <summary>如何安装和使用</summary>
+        <ol>
+          <li>解压下载的 ZIP，找到含 <code>manifest.json</code> 的文件夹。</li>
+          <li>在地址栏打开 <code>chrome://extensions</code> 或 <code>edge://extensions</code>，开启「开发者模式」。</li>
+          <li>点「加载已解压的扩展程序」，选择刚才含 <code>manifest.json</code> 的文件夹。</li>
+          <li>打开或刷新知乎回答或文章，划出一句话，点「查这句」。</li>
+        </ol>
+      </details>
     </section>
   </main>
   <script>
     const form = document.querySelector('#checker');
     const examples = document.querySelector('#examples');
+    const demo = document.querySelector('#demo');
+    const passage = document.querySelector('#passage');
+    const whole = document.querySelector('#whole');
+    const picked = document.querySelector('#picked');
+    const selectionAction = document.querySelector('#selection-action');
     const custom = document.querySelector('#custom');
     const sentence = document.querySelector('#sentence');
     const check = document.querySelector('#check');
     const result = document.querySelector('#result');
     const verdict = document.querySelector('#verdict');
     const detail = document.querySelector('#detail');
+    const notices = document.querySelector('#notices');
+    const scope = document.querySelector('#scope');
     const evidence = document.querySelector('#evidence');
     const remote = document.querySelector('#remote');
     const action = document.querySelector('#action');
     const online = location.protocol === 'https:' || location.protocol === 'http:';
     document.querySelector('#offline').hidden = online;
+    document.querySelector('#demo-offline').hidden = online;
+    if (!online) form.elements.mode.value = 'examples';
+    let selectedSentence = '';
     let pending = null;
 
     const findings = {
@@ -158,21 +222,33 @@
       result.dataset.state = state;
       verdict.textContent = title;
       detail.textContent = explanation;
+      notices.replaceChildren();
+      notices.hidden = true;
+      scope.hidden = true;
+      evidence.open = false;
       evidence.hidden = true;
       remote.replaceChildren();
       result.hidden = false;
     }
+    function revealVerdict() {
+      verdict.focus({ preventScroll: true });
+      result.scrollIntoView({ block: 'start' });
+    }
     function updateButton() {
-      check.disabled = Boolean(pending) || (!custom.hidden && (!online || !sentence.value.trim()));
+      check.disabled = Boolean(pending) || (!custom.hidden && (!online || !sentence.value.trim()))
+        || (!demo.hidden && (!online || !selectedSentence));
+      selectionAction.disabled = check.disabled;
       action.textContent = pending ? '检索中…' : '查这句';
     }
     function refreshInput() {
       if (pending) pending.abort();
       pending = null;
-      const useCustom = form.elements.mode.value === 'custom';
-      custom.hidden = !useCustom;
-      examples.hidden = useCustom;
-      sentence.setCustomValidity(useCustom && Array.from(sentence.value.trim()).length > 500 ? '请输入 500 字以内的句子。' : '');
+      const mode = form.elements.mode.value;
+      custom.hidden = mode !== 'custom';
+      examples.hidden = mode !== 'examples';
+      demo.hidden = mode !== 'demo';
+      selectionAction.hidden = true;
+      sentence.setCustomValidity(!custom.hidden && Array.from(sentence.value.trim()).length > 500 ? '请输入 500 字以内的句子。' : '');
       result.hidden = true;
       updateButton();
     }
@@ -213,49 +289,69 @@
       if (list.childElementCount) parent.append(list);
       return list.childElementCount;
     }
+    function disclosure(parent, label, className) {
+      const block = document.createElement('details');
+      block.className = className;
+      appendText(block, 'summary', label);
+      parent.append(block);
+      return block;
+    }
     function showClaims(claims) {
       for (const claim of claims) {
-        const section = document.createElement('section');
-        section.className = 'claim';
-        appendText(section, 'h3', claim.text);
+        if (typeof claim?.text !== 'string') continue;
+        const section = disclosure(remote, claim.text + ' · 查看核对详情', 'claim');
         if (claim.note) appendText(section, 'p', claim.note, 'hint');
         if (claim.query) appendText(section, 'p', '检索词　' + claim.query, 'hint');
         appendSources(section, claim.sources);
-        remote.append(section);
+      }
+    }
+    function showWarnings(items) {
+      if (!Array.isArray(items) || !items.length) return;
+      const warnings = document.createElement('ul');
+      warnings.className = 'warnings';
+      const messages = items.filter(item => typeof item === 'string' && item.trim());
+      const priority = item => Number(item.includes('可定位'));
+      messages.sort((a, b) => priority(b) - priority(a));
+      for (const item of messages) appendText(warnings, 'li', item);
+      if (warnings.childElementCount) {
+        notices.append(warnings);
+        notices.hidden = false;
       }
     }
     function showSearch(data) {
-      const titles = { local_evidence: '本地资料核对', leads: '找到可复核的来源', no_results: '本次搜索未找到匹配来源', partial: '已取得部分检索结果' };
-      if (!Object.hasOwn(titles, data?.status) || typeof data.summary !== 'string') {
+      const fallback = { local_evidence: '现有资料不足以判断整句', leads: '找到检索线索，整句仍待核对', no_results: '缺少出处，暂无法判断', partial: '检索未完成，暂无法判断整句' };
+      if (!Object.hasOwn(fallback, data?.status) || typeof data.summary !== 'string') {
         throw new Error('unexpected_response');
       }
-      showResult('unknown', titles[data.status], data.summary);
-      if (data.assessment?.text && Array.isArray(data.assessment.sources)) {
-        const block = document.createElement('section');
-        block.className = 'assessment';
-        appendText(block, 'h3', '知乎直答解读');
-        appendText(block, 'p', '基于搜索摘要的 AI 解读，尚未核对原文。', 'hint');
-        appendText(block, 'p', data.assessment.text, 'assessment-body');
-        if (appendSources(block, data.assessment.sources) > 0) remote.append(block);
+      const supplied = data.verdict;
+      const hasVerdict = typeof supplied?.title === 'string' && supplied.title.trim()
+        && typeof supplied?.reason === 'string' && supplied.reason.trim();
+      showResult('unknown', hasVerdict ? supplied.title : fallback[data.status], hasVerdict ? supplied.reason : data.summary);
+      showWarnings(data.warnings);
+      if (hasVerdict && data.status === 'local_evidence') {
+        scope.textContent = '本次核对使用本站收录的官方资料。';
+        scope.hidden = false;
       }
-      if (data.status !== 'no_results' && data.status !== 'local_evidence') {
-        appendText(remote, 'p', '以下为检索线索。打开原文，核对数字、时间和统计对象后再判断。', 'hint');
+      if (typeof data.assessment?.text === 'string' && data.assessment.text.trim()
+          && Array.isArray(data.assessment.sources) && data.assessment.sources.some(s => sourceUrl(s?.url))) {
+        const block = disclosure(remote, '查看知乎直答解读和引用摘要', 'assessment');
+        appendText(block, 'p', '以下 AI 解读依据搜索摘要，仍需回到原文核对。', 'hint');
+        appendText(block, 'p', data.assessment.text, 'assessment-body');
+        appendSources(block, data.assessment.sources);
       }
       const claims = Array.isArray(data.claims) ? data.claims : [];
       showClaims(claims);
-      if (!claims.length) appendSources(remote, data.sources);
-      if (Array.isArray(data.warnings) && data.warnings.length) {
-        const warnings = document.createElement('ul');
-        warnings.className = 'warnings';
-        for (const text of data.warnings) appendText(warnings, 'li', text);
-        remote.append(warnings);
+      if (!claims.length && Array.isArray(data.sources) && data.sources.some(s => sourceUrl(s?.url))) {
+        appendSources(disclosure(remote, '查看检索来源', 'claim'), data.sources);
       }
     }
     async function search(value) {
       const request = new AbortController();
       pending = request;
+      selectionAction.hidden = true;
       updateButton();
       showResult('unknown', '正在查找出处…', '正在向后台提交原句并等待检索结果。');
+      revealVerdict();
       const timer = setTimeout(() => request.abort(), 45000);
       try {
         const response = await fetch('api/check', {
@@ -274,6 +370,7 @@
           const httpErrors = { 400: '请检查输入', 413: '输入过长', 429: '检索请求过于频繁', 502: '检索服务暂时不可用', 503: '检索服务暂时不可用', 504: '检索超时' };
           const title = errors[data?.status] || httpErrors[response.status] || '这次检索未完成';
           showResult('unknown', title, typeof data?.summary === 'string' ? data.summary : '后台未能取得检索结果，请稍后重试。');
+          showWarnings(data?.warnings);
           if (data?.status === 'unconfigured' && Array.isArray(data.claims) && data.claims.length) {
             appendText(remote, 'p', '后台已拆出的待核查表述', 'hint');
             showClaims(data.claims);
@@ -288,10 +385,50 @@
         if (pending === request) {
           pending = null;
           updateButton();
-          result.focus();
+          revealVerdict();
         }
       }
     }
+    function chooseSentence(value) {
+      selectedSentence = value;
+      picked.textContent = value ? '待核对原句　' + value : '';
+      picked.hidden = !value;
+      refreshInput();
+    }
+    whole.addEventListener('change', () => {
+      const paragraph = whole.value === '' ? null : passage.children[Number(whole.value)];
+      chooseSentence(paragraph?.textContent.trim() || '');
+      window.getSelection()?.removeAllRanges();
+    });
+    function positionSelectionAction() {
+      const selection = window.getSelection();
+      if (demo.hidden || !selection?.rangeCount || selection.isCollapsed) {
+        selectionAction.hidden = true;
+        return;
+      }
+      const range = selection.getRangeAt(0);
+      const value = selection.toString().trim();
+      if (!value || !passage.contains(range.commonAncestorContainer)) {
+        selectionAction.hidden = true;
+        return;
+      }
+      if (value !== selectedSentence) {
+        whole.value = '';
+        chooseSentence(value);
+      }
+      const box = range.getBoundingClientRect();
+      selectionAction.hidden = !online || Boolean(pending) || box.bottom < 0 || box.top > window.innerHeight;
+      if (selectionAction.hidden) return;
+      const button = selectionAction.getBoundingClientRect();
+      const top = box.top - button.height - 6;
+      selectionAction.style.left = Math.max(8, Math.min(box.left, window.innerWidth - button.width - 8)) + 'px';
+      selectionAction.style.top = Math.max(8, top < 8 ? Math.min(box.bottom + 6, window.innerHeight - button.height - 8) : top) + 'px';
+    }
+    document.addEventListener('selectionchange', positionSelectionAction);
+    window.addEventListener('scroll', positionSelectionAction, { passive: true });
+    window.addEventListener('resize', positionSelectionAction);
+    selectionAction.addEventListener('pointerdown', event => event.preventDefault());
+    selectionAction.addEventListener('click', () => form.requestSubmit(check));
     form.addEventListener('change', event => {
       if (event.target.type === 'radio') refreshInput();
     });
@@ -299,13 +436,15 @@
     form.addEventListener('submit', event => {
       event.preventDefault();
       if (check.disabled) return;
-      if (custom.hidden) {
+      if (!examples.hidden) {
         const finding = findings[form.elements.example.value];
         showResult(finding.state, finding.title, finding.text);
         evidence.hidden = false;
-        result.focus();
+        revealVerdict();
       } else {
-        search(sentence.value.trim());
+        const value = demo.hidden ? sentence.value.trim() : selectedSentence;
+        if (!demo.hidden) window.getSelection()?.removeAllRanges();
+        search(value);
       }
     });
     refreshInput();
