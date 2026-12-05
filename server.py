@@ -14,9 +14,12 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 from evidence import local_lookup, make_verdict
+from attribution import verified_source
+from rankings import Rankings
+from zhihu_auth import AuthError, ZhihuAuth
 
 
 MAX_SENTENCE = 500
@@ -27,6 +30,9 @@ STATE_DIR = Path(os.environ.get("CHAZHEJU_STATE_DIR") or Path.home() / ".local/s
 DAILY_CALLS = int(os.environ.get("CHAZHEJU_DAILY_CALLS", "300"))
 ZHIDA_ENABLED = os.environ.get("CHAZHEJU_ZHIDA_ENABLED", "0") == "1"
 ZHIDA_DAILY_CALLS = int(os.environ.get("CHAZHEJU_ZHIDA_DAILY_CALLS", "20"))
+AUTH = ZhihuAuth()
+RANKINGS = None
+RANK_LOCK = threading.Lock()
 CHANNELS = {"web": "global_search", "zhihu": "zhihu_search"}
 UPSTREAM = "developer.zhihu.com"
 CHINA_TIME = timezone(timedelta(hours=8))
@@ -321,37 +327,114 @@ def run_check(sentence, client):
         SLOTS.release()
 
 
+def ranking_store():
+    global RANKINGS
+    with RANK_LOCK:
+        if RANKINGS is None:
+            RANKINGS = Rankings(STATE_DIR / "rankings.sqlite3")
+        return RANKINGS
+
+
+def track_result(cookie_header, sentence, result, source_url):
+    user = AUTH.current_user(cookie_header)
+    if not user:
+        return {"status": "guest", "author_verified": False}
+    try:
+        source = verified_source(result, source_url, sentence) if source_url else None
+        inserted = ranking_store().record(user["id"], sentence, result, source)
+    except (sqlite3.Error, OSError):
+        return {"status": "unavailable", "author_verified": False}
+    return {"status": "recorded" if inserted else "duplicate", "author_verified": source is not None}
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
-        # The service stores only a daily count, never a visitor's raw query.
+        # Request targets may contain an authorization code during the callback.
         pass
 
-    def respond(self, code, obj):
+    def respond(self, code, obj, headers=None):
         data = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("X-Content-Type-Options", "nosniff")
+        for name, value in headers or []:
+            self.send_header(name, value)
         self.end_headers()
         self.wfile.write(data)
 
+    def redirect(self, location, headers=None):
+        self.send_response(303)
+        self.send_header("Location", location)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Length", "0")
+        for name, value in headers or []:
+            self.send_header(name, value)
+        self.end_headers()
+
+    def request_path(self):
+        return urlsplit(self.path).path
+
+    def same_origin(self):
+        origin = self.headers.get("Origin")
+        if not origin:
+            return self.headers.get("Sec-Fetch-Site") == "same-origin"
+        registered = urlsplit(AUTH.redirect_uri)
+        return origin == f"{registered.scheme}://{registered.netloc}"
+
+
     def do_GET(self):
-        if self.path in ("/", "/index.html"):
-            page = Path(__file__).with_name("index.html").read_bytes()
+        path = self.request_path()
+        if path in ("/", "/index.html", "/check-desk.webp"):
+            artwork = path == "/check-desk.webp"
+            page = Path(__file__).with_name("check-desk.webp" if artwork else "index.html").read_bytes()
             self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Type", "image/webp" if artwork else "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(page)))
             self.send_header("X-Content-Type-Options", "nosniff")
             self.end_headers()
             self.wfile.write(page)
-        elif self.path == "/health":
+        elif path == "/health":
             self.respond(200, {"ok":True, "configured":bool(SECRET)})
+        elif path in ("/api/me", "/api/rankings"):
+            user = AUTH.current_user(self.headers.get("Cookie")) if AUTH.configured else None
+            try:
+                if path == "/api/me":
+                    stats = ranking_store().snapshot(user["id"])["me"] if user else None
+                    self.respond(200, {"enabled": AUTH.configured, "user": {"name": user["name"]} if user else None,
+                                       "stats": stats})
+                else:
+                    self.respond(200, ranking_store().snapshot(user["id"] if user else None))
+            except (sqlite3.Error, OSError):
+                self.respond(503, {"status": "unavailable", "summary": "榜单暂时无法读取。"})
+        elif path == "/auth/login":
+            try:
+                location, cookie = AUTH.begin()
+            except AuthError as exc:
+                self.respond(exc.http_code, {"status": exc.status, "summary": str(exc)})
+            else:
+                self.redirect(location, [("Set-Cookie", cookie)])
+        elif path == "/auth/callback":
+            try:
+                _, cookies = AUTH.complete(parse_qs(urlsplit(self.path).query, keep_blank_values=True), self.headers.get("Cookie"))
+            except AuthError as exc:
+                self.respond(exc.http_code, {"status": exc.status, "summary": str(exc)})
+            else:
+                self.redirect(AUTH.home_path, [("Set-Cookie", cookie) for cookie in cookies])
         else:
             self.respond(404, {"status":"not_found"})
 
     def do_POST(self):
-        if self.path != "/api/check":
+        path = self.request_path()
+        if path == "/auth/logout":
+            if not self.same_origin():
+                return self.respond(403, {"status": "forbidden", "summary": "请求来源不正确。"})
+            cookie = AUTH.logout(self.headers.get("Cookie"))
+            return self.respond(200, {"ok": True}, [("Set-Cookie", cookie)])
+        if path != "/api/check":
             return self.respond(404, {"status":"not_found"})
         try:
             if self.headers.get_content_type() != "application/json":
@@ -362,6 +445,9 @@ class Handler(BaseHTTPRequestHandler):
             self.connection.settimeout(5)
             obj = json.loads(self.rfile.read(int(length)).decode("utf-8"))
             sentence = obj.get("sentence") if isinstance(obj,dict) else None
+            source_url = obj.get("source_url") if isinstance(obj, dict) else None
+            if source_url is not None and (not isinstance(source_url, str) or len(source_url) > 2048):
+                raise CheckError("invalid", "回答链接格式有误。", 400)
             if not isinstance(sentence,str) or not 1 <= len(sentence.strip()) <= MAX_SENTENCE:
                 raise CheckError("invalid", "请输入 1 到 500 个字符。", 400)
             sentence = sentence.strip()
@@ -369,6 +455,8 @@ class Handler(BaseHTTPRequestHandler):
             addr = self.headers.get("X-Real-IP", self.client_address[0])
             client = hashlib.sha256(ipaddress.ip_address(addr).packed).digest()
             response = run_check(sentence, client)
+            cookie = self.headers.get("Cookie") if self.same_origin() else None
+            response["tracking"] = track_result(cookie, sentence, response, source_url)
         except (ValueError, RecursionError, OSError):
             self.respond(400, {"status":"invalid", "summary":"输入格式有误，请粘贴一句完整表述。", "sources":[], "claims":[], "warnings":[]})
         except CheckError as exc:

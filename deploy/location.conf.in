@@ -1,0 +1,39 @@
+# Included by the existing HTTPS server for 43.138.157.241.
+location = /chazheju { return 301 /chazheju/; }
+location = /chazheju/index.html { return 302 /chazheju/; }
+
+location = /chazheju/ {
+    root /opt/chazheju;
+    try_files /index.html =404;
+    default_type text/html;
+    charset utf-8;
+    add_header Cache-Control "no-store" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "same-origin" always;
+    add_header Content-Security-Policy "sandbox allow-scripts allow-same-origin allow-downloads allow-forms allow-popups allow-popups-to-escape-sandbox; default-src 'none'; script-src 'sha256-@SCRIPT_SHA256@'; style-src 'unsafe-inline'; img-src 'self'; connect-src https://43.138.157.241/chazheju/api/check https://43.138.157.241/chazheju/api/rankings https://43.138.157.241/chazheju/api/me https://43.138.157.241/chazheju/auth/logout; frame-ancestors 'none'; form-action 'none'; base-uri 'none'" always;
+}
+
+location = /chazheju/check-desk.webp {
+    alias /opt/chazheju/check-desk.webp;
+    default_type image/webp;
+    add_header X-Content-Type-Options "nosniff" always;
+}
+
+location = /chazheju/extension.zip {
+    alias /opt/chazheju/extension.zip;
+    default_type application/zip;
+    add_header Cache-Control "no-cache" always;
+    add_header Content-Disposition 'attachment; filename="chazheju-extension.zip"';
+    add_header X-Content-Type-Options "nosniff" always;
+}
+
+location = /chazheju/demo.mp4 {
+    alias /opt/chazheju/demo.mp4;
+    default_type video/mp4;
+    add_header X-Content-Type-Options "nosniff" always;
+}
+
+# Expanded into exact locations, leaving other applications on this IP intact.
+@PROXY_LOCATIONS@
+
+location ^~ /chazheju/ { return 404; }

@@ -19,8 +19,9 @@
     * { box-sizing: border-box; }
     button, summary { font: inherit; cursor: pointer; }
     :focus-visible { outline: 3px solid #588caf; outline-offset: 2px; }
-    .launch { border: 0; border-radius: 5px; background: #235d43; color: white;
+    .launch, .handoff { border: 0; border-radius: 5px; background: #235d43; color: white;
       padding: 6px 16px; font-weight: 650; box-shadow: 0 2px 8px #172e2640; }
+    .handoff { margin-left: 6px; background: #e7f0e8; color: #235d43; border: 1px solid #b4cbb8; }
     section { position: relative; width: min(376px, calc(100vw - 16px));
       max-height: min(460px,calc(100vh - 16px)); overflow: auto; overscroll-behavior: contain;
       padding: 17px 19px; border: 1px solid #cbd7cc; border-top: 3px solid #235d43;
@@ -43,6 +44,11 @@
   launch.className = "launch";
   launch.type = "button";
   launch.addEventListener("mousedown", event => event.preventDefault());
+  const handoff = cardElement("button", "到榜单核查");
+  handoff.className = "handoff";
+  handoff.type = "button";
+  handoff.title = "在体验页登录后确认是否记入榜单";
+  handoff.addEventListener("mousedown", event => event.preventDefault());
   const panel = cardElement("section");
   panel.setAttribute("role", "region");
   panel.setAttribute("aria-label", "查这句核查结果");
@@ -113,7 +119,7 @@
     if (active?.text === text && active.url === location.href && sameRange(range, active.range)) return;
     dismissed = null;
     active = { url: location.href, range: range.cloneRange(), body, text, opened: false };
-    shadow.replaceChildren(launch);
+    shadow.replaceChildren(launch, handoff);
     if (!host.isConnected) document.documentElement.append(host);
     position();
   }
@@ -135,6 +141,16 @@
     if (request !== active || location.href !== request.url) return;
     renderCheckResult(content, reply);
     position();
+  });
+  handoff.addEventListener("click", event => {
+    const request = active;
+    if (!event.isTrusted || !request || location.href !== request.url) return;
+    const target = new URL("https://43.138.157.241/chazheju/");
+    const draft = new URLSearchParams({sentence: request.text});
+    const source = selectionSource(request.body, request.url);
+    if (source) draft.set("source_url", source);
+    target.hash = draft.toString();
+    window.open(target.href, "_blank", "noopener,noreferrer");
   });
   close.addEventListener("click", dismiss);
   document.addEventListener("selectionchange", readSelection);

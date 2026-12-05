@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "projectName": "查这句",
+  "projectSlug": "查这句",
+  "oauth": {
+    "enabled": true,
+    "appId": "1091",
+    "redirectUri": "https://43.138.157.241/chazheju/auth/callback",
+    "credentialService": "zhihu-hackathon:查这句:chazheju",
+    "credentialAccount": "oauth-app-key"
+  },
+  "host": "127.0.0.1",
+  "port": 18772
+}
